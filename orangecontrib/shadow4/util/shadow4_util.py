@@ -1379,10 +1379,10 @@ class TriggerToolsDecorator(object):
                     self.check_options(variable_name)
 
                 scanning_data = ShadowData.ScanningData(variable_name, variable_value, variable_display_name, variable_um)
+
+                self._call_setters_on_trigger(variable_name=variable_name)
             else:
                 scanning_data = None
-
-            self._call_setters_on_trigger(variable_name=variable_name)
 
             self.run_shadow4(scanning_data=scanning_data)
 
@@ -1419,10 +1419,10 @@ class TriggerToolsDecorator(object):
                         self.check_options(variable_name)
 
                     scanning_data = ShadowData.ScanningData(variable_name, variable_value, variable_display_name, variable_um)
+
+                    self._call_setters_on_trigger(variable_name=variable_name)
                 else:
                     scanning_data = None
-
-                self._call_setters_on_trigger(variable_name=variable_name)
 
                 self.run_shadow4(scanning_data=scanning_data)
 
