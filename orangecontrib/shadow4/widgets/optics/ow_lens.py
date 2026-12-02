@@ -175,6 +175,7 @@ class OWLens(OWAbstractLens):
                       flag_add_mesh_surface_exit=self.flag_add_mesh_surface_exit,
                       mesh_surface_entrance_h5file=self.mesh_surface_entrance_h5file,
                       mesh_surface_exit_h5file=self.mesh_surface_exit_h5file,
+                      f_fresnel=self.f_fresnel,
                       )
 
     def get_beamline_element_instance(self):

@@ -72,6 +72,8 @@ class OWTransfocator(OWOpticalElement):
     DABAX_F1F2_FILE_INDEX = Setting(0)
     DABAX_CROSSSEC_FILE_INDEX = Setting(0)
 
+    f_fresnel = Setting([0, 0]) # for each CRL: 0=no Fresnel transmission amplitudes (t_s=t_p=1), 1=Fresnel transmission amplitudes
+
     input_data = None
 
     help_path = os.path.join(resources.package_dirname("orangecontrib.shadow4.widgets.gui"), "misc", "crl_help.png")
@@ -103,6 +105,9 @@ class OWTransfocator(OWOpticalElement):
         self.tab_crls = oasysgui.tabWidget(basic_setting_subtabs)
         self.crl_box_array = []
 
+        if not isinstance(self.f_fresnel, list): self.f_fresnel = [int(self.f_fresnel)] * len(self.material)
+        if len(self.f_fresnel) != len(self.material): self.f_fresnel = (list(self.f_fresnel) + [0] * len(self.material))[:len(self.material)]
+
         for index in range(len(self.material)):
             tab_crl = oasysgui.createTabPage(self.tab_crls, "CRL " + str(index + 1))
 
@@ -119,6 +124,7 @@ class OWTransfocator(OWOpticalElement):
                              is_cylinder=self.is_cylinder[index],
                              cylinder_angle=self.cylinder_angle[index],
                              ri_calculation_mode=self.ri_calculation_mode[index],
+                             f_fresnel=self.f_fresnel[index],
                              prerefl_file=self.prerefl_file[index],
                              refraction_index=self.refraction_index[index],
                              attenuation_coefficient=self.attenuation_coefficient[index],
@@ -204,6 +210,7 @@ class OWTransfocator(OWOpticalElement):
                             conic_coefficients1=[[0] * 10] * n,
                             conic_coefficients2=[[0] * 10] * n,
                             empty_space_after_last_interface=self.empty_space_after_last_interface,
+                            f_fresnel=self.f_fresnel,
                             )
         return optical_element
 
@@ -293,6 +300,7 @@ class OWTransfocator(OWOpticalElement):
         bkp_is_cylinder = copy.deepcopy(self.is_cylinder)
         bkp_cylinder_angle = copy.deepcopy(self.cylinder_angle)
         bkp_ri_calculation_mode = copy.deepcopy(self.ri_calculation_mode)
+        bkp_f_fresnel = copy.deepcopy(self.f_fresnel)
         bkp_prerefl_file = copy.deepcopy(self.prerefl_file)
         bkp_refraction_index = copy.deepcopy(self.refraction_index)
         bkp_attenuation_coefficient = copy.deepcopy(self.attenuation_coefficient)
@@ -313,6 +321,7 @@ class OWTransfocator(OWOpticalElement):
             self.is_cylinder = []
             self.cylinder_angle = []
             self.ri_calculation_mode = []
+            self.f_fresnel = []
             self.prerefl_file = []
             self.refraction_index = []
             self.attenuation_coefficient = []
@@ -333,6 +342,7 @@ class OWTransfocator(OWOpticalElement):
                 self.is_cylinder.append(self.crl_box_array[index].is_cylinder)
                 self.cylinder_angle.append(self.crl_box_array[index].cylinder_angle)
                 self.ri_calculation_mode.append(self.crl_box_array[index].ri_calculation_mode)
+                self.f_fresnel.append(self.crl_box_array[index].f_fresnel)
                 self.prerefl_file.append(self.crl_box_array[index].prerefl_file)
                 self.refraction_index.append(self.crl_box_array[index].refraction_index)
                 self.attenuation_coefficient.append(self.crl_box_array[index].attenuation_coefficient)
@@ -352,6 +362,7 @@ class OWTransfocator(OWOpticalElement):
             self.is_cylinder = copy.deepcopy(bkp_is_cylinder)
             self.cylinder_angle = copy.deepcopy(bkp_cylinder_angle)
             self.ri_calculation_mode = copy.deepcopy(bkp_ri_calculation_mode)
+            self.f_fresnel = copy.deepcopy(bkp_f_fresnel)
             self.prerefl_file = copy.deepcopy(bkp_prerefl_file)
             self.refraction_index = copy.deepcopy(bkp_refraction_index)
             self.attenuation_coefficient = copy.deepcopy(bkp_attenuation_coefficient)
@@ -485,6 +496,17 @@ class OWTransfocator(OWOpticalElement):
                 self.ri_calculation_mode.append(self.crl_box_array[index].ri_calculation_mode)
         except:
             self.ri_calculation_mode = copy.deepcopy(bkp_ri_calculation_mode)
+
+    def dump_f_fresnel(self):
+        bkp_f_fresnel = copy.deepcopy(self.f_fresnel)
+
+        try:
+            self.f_fresnel = []
+
+            for index in range(len(self.crl_box_array)):
+                self.f_fresnel.append(self.crl_box_array[index].f_fresnel)
+        except:
+            self.f_fresnel = copy.deepcopy(bkp_f_fresnel)
 
     def dump_prerefl_file(self):
         bkp_prerefl_file = copy.deepcopy(self.prerefl_file)
@@ -638,6 +660,7 @@ class CRLBox(QWidget, OWComponent):
     cylinder_angle = 0
 
     ri_calculation_mode = 0
+    f_fresnel = 0
     prerefl_file = OWTransfocator.NONE_SPECIFIED
     refraction_index = 1.0
     attenuation_coefficient = 0.0
@@ -667,6 +690,7 @@ class CRLBox(QWidget, OWComponent):
                  is_cylinder=1,
                  cylinder_angle=0,
                  ri_calculation_mode=0,
+                 f_fresnel=0,
                  prerefl_file=OWTransfocator.NONE_SPECIFIED,
                  refraction_index=1.0,
                  attenuation_coefficient=0.0,
@@ -698,6 +722,7 @@ class CRLBox(QWidget, OWComponent):
         self.cylinder_angle = cylinder_angle
 
         self.ri_calculation_mode = ri_calculation_mode
+        self.f_fresnel = f_fresnel
         self.prerefl_file = prerefl_file
         self.refraction_index = refraction_index
         self.attenuation_coefficient = attenuation_coefficient
@@ -754,6 +779,12 @@ class CRLBox(QWidget, OWComponent):
         gui.button(file_box, self, "...", callback=self.selectFilePrerefl)
 
         self.set_ri_calculation_mode()
+
+        gui.comboBox(crl_box, self, "f_fresnel", tooltip="f_fresnel[i]",
+                     label="Transmission amplitudes", labelWidth=260,
+                     items=["Not applied (t_s=t_p=1)", "Fresnel"],
+                     sendSelectedValue=False, orientation="horizontal",
+                     callback=self.transfocator.dump_f_fresnel)
 
 
         ###############

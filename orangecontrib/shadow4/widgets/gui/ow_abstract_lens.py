@@ -38,6 +38,7 @@ class OWAbstractLens(OWOpticalElement):
     interthickness          = Setting(30.0)
     material                = Setting("Be")
     density                 = Setting(1.484)
+    f_fresnel               = Setting(0) # 0=no Fresnel transmission amplitudes (t_s=t_p=1), 1=Fresnel transmission amplitudes
 
     DABAX_F1F2_FILE_INDEX = Setting(0)
     DABAX_CROSSSEC_FILE_INDEX = Setting(0)
@@ -68,7 +69,7 @@ class OWAbstractLens(OWOpticalElement):
 
     def populate_basic_setting_subtabs(self, basic_setting_subtabs):
         lens_box = oasysgui.widgetBox(basic_setting_subtabs, "Lens Parameters", addSpace=False, orientation="vertical",
-                                      height=370)
+                                      height=400)
 
         self.populate_lens_aperture(lens_box)
 
@@ -130,6 +131,10 @@ class OWAbstractLens(OWOpticalElement):
                           labelWidth=90, valueType=str, orientation="horizontal", callback=self.set_Density)
         oasysgui.lineEdit(mat_box, self, "density", "density [g/cm3]", tooltip="density",
                                                  labelWidth=110, valueType=float, orientation="horizontal")
+
+        gui.comboBox(lens_box, self, "f_fresnel", label="Transmission amplitudes", tooltip="f_fresnel", labelWidth=260,
+                     items=["Not applied (t_s=t_p=1)", "Fresnel"],
+                     sendSelectedValue=False, orientation="horizontal")
 
     def populate_lens_aperture(self, lens_box):
         gui.comboBox(lens_box, self, "has_finite_diameter", label="Lens aperture", tooltip="has_finite_diameter",

@@ -50,6 +50,8 @@ class OWRefractiveInterface(OWOpticalElementWithSurfaceShape):
     density_object=Setting(1.0)
     density_image=Setting(1.0)
 
+    f_fresnel = Setting(0) # 0=no Fresnel transmission amplitudes (t_s=t_p=1), 1=Fresnel transmission amplitudes
+
     DABAX_F1F2_FILE_INDEX = Setting(0)
     DABAX_CROSSSEC_FILE_INDEX = Setting(0)
 
@@ -113,6 +115,11 @@ class OWRefractiveInterface(OWOpticalElementWithSurfaceShape):
                           tooltip="material_image", labelWidth=90, valueType=str, orientation="horizontal")
         oasysgui.lineEdit(self.refractor_image_box_3, self, "density_image", "density [g/cm3]",
                           tooltip="density_image", labelWidth=110, valueType=float, orientation="horizontal")
+
+        # electric fields of the refracted rays
+        gui.comboBox(refractor_box, self, "f_fresnel", label="Transmission amplitudes", tooltip="f_fresnel", labelWidth=260,
+                     items=["Not applied (t_s=t_p=1)", "Fresnel"],
+                     sendSelectedValue=False, orientation="horizontal")
 
     def create_advanced_settings_subtabs(self, tabs_advanced_settings):
         [subtab_modified_surface, subtab_oe_movement] =  super().create_advanced_settings_subtabs(tabs_advanced_settings)
@@ -238,6 +245,7 @@ class OWRefractiveInterface(OWOpticalElementWithSurfaceShape):
                                         self.conic_coefficient_8,
                                         self.conic_coefficient_9],
                    dabax=dabax,
+                   f_fresnel=self.f_fresnel,
                    )
         # if error is selected...
         if self.modified_surface:

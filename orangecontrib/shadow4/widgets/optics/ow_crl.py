@@ -74,6 +74,7 @@ class OWCRL(OWAbstractLens):
                      conic_coefficients1=None,  # TODO: add conic coefficient shape to the GUI
                      conic_coefficients2=None,  # TODO: add conic coefficient shape to the GUI
                      dabax=dabax,
+                     f_fresnel=self.f_fresnel,
                      )
 
     def get_beamline_element_instance(self):
