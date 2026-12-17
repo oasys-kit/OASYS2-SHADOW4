@@ -52,7 +52,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "OASYS2-SHADOW4"
-version = "0.0.59"
+version = "0.0.60"
 description = "oasys2-shadow4: Oasys 2 widgets for shadow4"
 readme = "README.md"
 
@@ -78,8 +78,8 @@ classifiers = [
     "Intended Audience :: Science/Research",
 ]
 dependencies = [
-    "oasys2>=0.0.61",
-    "shadow4>=0.2.4",
+    "oasys2>=0.0.64",
+    "shadow4>=0.2.5",
 ]
 
 [project.urls]
