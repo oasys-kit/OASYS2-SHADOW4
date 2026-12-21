@@ -111,6 +111,23 @@ class OWIdealLens(OWOpticalElement):
                 angle_radial_out=numpy.pi,
                 )
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4IdealLens, S4SuperIdealLens]
+
+    def populate_specific_from_syned(self, optical_element):
+        get = (optical_element.get_constructor_arguments() or {}).get
+        if isinstance(optical_element, S4SuperIdealLens):
+            self.ideal_lens_type = 1
+            self.focal_p_x, self.focal_p_z = get("focal_p_x"), get("focal_p_y")
+            self.focal_q_x, self.focal_q_z = get("focal_q_x"), get("focal_q_y")
+        else:
+            self.ideal_lens_type = 0
+            self.focal_x, self.focal_z = get("focal_x"), get("focal_y")
+        return []
+
     def get_optical_element_instance(self):
         try:    name = self.getNode().title
         except: name = "Ideal Lens"

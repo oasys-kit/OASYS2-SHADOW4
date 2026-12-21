@@ -24,6 +24,8 @@ XRAYLIB_AVAILABLE = True
 try: import xraylib
 except: XRAYLIB_AVAILABLE = False
 
+from orangecontrib.shadow4.widgets.gui.syned_json import dabax_file_index, set_file_name
+
 class OWRefractiveInterface(OWOpticalElementWithSurfaceShape):
     name        = "Refractive Interface"
     description = "Shadow Refractive Interface"
@@ -208,6 +210,33 @@ class OWRefractiveInterface(OWOpticalElementWithSurfaceShape):
         view_shape_box = oasysgui.widgetBox(subtab_surface_shape, "Calculated Surface Shape", addSpace=False, orientation="vertical")
 
         gui.button(view_shape_box, self, "Render Surface Shape", callback=self.view_surface_shape_data)
+
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4ConicInterface, S4AdditionalNumericalMeshInterface]  # the widget builds conic interfaces
+
+    def populate_specific_from_syned(self, optical_element):
+        arguments, notes = self.populate_surface_shape_from_syned(optical_element)
+        get = arguments.get
+        for argument, setting in (("material_object", "material_object"), ("material_image", "material_image"),
+                                  ("density_object", "density_object"), ("density_image", "density_image"),
+                                  ("f_r_ind", "optical_constants_refraction_index"),
+                                  ("r_ind_obj", "refraction_index_in_object_medium"),
+                                  ("r_attenuation_obj", "attenuation_in_object_medium"),
+                                  ("r_ind_ima", "refractive_index_in_image_medium"),
+                                  ("r_attenuation_ima", "attenuation_in_image_medium"),
+                                  ("f_fresnel", "f_fresnel")):
+            if argument in arguments: setattr(self, setting, get(argument))
+        set_file_name(self, "file_prerefl_for_object_medium", get("file_r_ind_obj"))
+        set_file_name(self, "file_prerefl_for_image_medium",  get("file_r_ind_ima"))
+        for key, files, setting in (("file_f1f2", dabax_f1f2_files(), "DABAX_F1F2_FILE_INDEX"),
+                                    ("file_CrossSec", dabax_crosssec_files(), "DABAX_CROSSSEC_FILE_INDEX")):
+            index = dabax_file_index(get("dabax"), key, files)
+            if index is None: notes.append("dabax %s not in the widget list: default used" % key)
+            else: setattr(self, setting, index)
+        return notes
 
     def get_optical_element_instance(self):
         try:     name = self.getNode().title

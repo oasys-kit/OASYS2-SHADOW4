@@ -22,6 +22,8 @@ XRAYLIB_AVAILABLE = True
 try: import xraylib
 except: XRAYLIB_AVAILABLE = False
 
+from orangecontrib.shadow4.widgets.gui.syned_json import dabax_file_index, set_file_name
+
 class OWAbstractLens(OWOpticalElement):
     surface_shape           = Setting(2)
     convex_to_the_beam      = Setting(0)
@@ -153,6 +155,56 @@ class OWAbstractLens(OWOpticalElement):
                           labelWidth=260, valueType=float, orientation="horizontal")
 
         self.set_diameter()
+
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    def populate_lens_from_syned(self, arguments):
+        """The values shared by the lens and the CRL (S4Lens, S4CRL constructor arguments). Returns notes."""
+        notes = []
+        get = arguments.get
+        um = 1e-6
+        notes += self._populate_lens_boundary_from_syned(get("boundary_shape"))
+        self.material, self.density = get("material", ""), get("density", 1.0)
+        self.interthickness = get("thickness", 0.0) / um
+        self.surface_shape  = get("surface_shape", 1)
+        if self.surface_shape == 3: notes.append("conic surface shape not available in this widget")
+        self.convex_to_the_beam = get("convex_to_the_beam", 1)
+        cylinder_angle = get("cylinder_angle", 0)
+        self.is_cylinder = 1 if cylinder_angle else 0
+        if cylinder_angle: self.cylinder_angle = cylinder_angle - 1
+        self.ri_calculation_mode     = get("ri_calculation_mode", 0)
+        set_file_name(self, "prerefl_file", get("prerefl_file"))
+        self.refraction_index        = get("refraction_index", 1.0)
+        self.attenuation_coefficient = get("attenuation_coefficient", 0.0)
+        self.radius                  = get("radius", 0.0) / um
+        if "f_fresnel" in arguments: self.f_fresnel = get("f_fresnel")
+        for key, files, setting in (("file_f1f2", dabax_f1f2_files(), "DABAX_F1F2_FILE_INDEX"),
+                                    ("file_CrossSec", dabax_crosssec_files(), "DABAX_CROSSSEC_FILE_INDEX")):
+            index = dabax_file_index(get("dabax"), key, files)
+            if index is None: notes.append("dabax %s not in the widget list: default used" % key)
+            else: setattr(self, setting, index)
+        return notes
+
+    def _populate_lens_boundary_from_syned(self, boundary_shape):
+        um = 1e-6
+        if boundary_shape is None or type(boundary_shape).__name__ == "BoundaryShape":
+            self.has_finite_diameter = 0
+            return []
+        centered = lambda a, b: numpy.isclose(a, -b)
+        if isinstance(boundary_shape, Circle) and numpy.allclose(boundary_shape.get_center(), 0.0):
+            self.has_finite_diameter, self.diameter = 1, 2 * boundary_shape.get_radius() / um
+            return []
+        if isinstance(boundary_shape, (Rectangle, Ellipse)):
+            x_min, x_max, y_min, y_max = boundary_shape.get_boundaries()
+            if centered(x_min, x_max) and centered(y_min, y_max):
+                self.diameter_h, self.diameter = (x_max - x_min) / um, (y_max - y_min) / um
+                if isinstance(boundary_shape, Ellipse):       self.has_finite_diameter = 3
+                elif numpy.isclose(x_max, y_max):             self.has_finite_diameter = 2
+                else:                                         self.has_finite_diameter = 4
+                return []
+        self.has_finite_diameter = 0
+        return ["aperture %s (not centered or not available in this widget): infinite lens" % type(boundary_shape).__name__]
 
     def get_lens_boundary_shape(self):
         um_to_si = 1e-6

@@ -157,6 +157,16 @@ class OWTransfocator(OWOpticalElement):
                      label="CrossSec file", addSpace=True, orientation="horizontal")
 
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls):
+        """Not loaded from json yet: the tabs of the lens groups are built when the widget is created."""
+        return []
+
+    def populate_specific_from_syned(self, optical_element): return []
+
     def get_optical_element_instance(self):
         try:
             name = self.getNode().title

@@ -126,6 +126,18 @@ class OWBendingMagnet(OWSynchrotronSource):
         congruence.checkNumber(self.magnetic_field, "Magnetic Field")
         congruence.checkStrictlyPositiveNumber(self.divergence, "Divergence")
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4BendingMagnetLightSource]
+
+    def populate_magnetic_structure_from_syned(self, magnetic_structure):
+        self.magnetic_field = magnetic_structure.magnetic_field()
+        self.divergence     = magnetic_structure.horizontal_divergence()
+        self.emin, self.emax, self.ng_e = magnetic_structure._EMIN, magnetic_structure._EMAX, magnetic_structure._NG_E
+        return []
+
     def build_light_source(self, electron_beam, flag_emittance):
         magnetic_radius = numpy.abs(S4BendingMagnet.calculate_magnetic_radius(self.magnetic_field, electron_beam.energy()))
         length          = numpy.abs(self.divergence * magnetic_radius)

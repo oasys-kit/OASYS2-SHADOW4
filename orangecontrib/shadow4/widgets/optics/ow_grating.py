@@ -149,6 +149,22 @@ class _OWGrating(OWOpticalElementWithSurfaceShape):
     # S4 objects
     #########################################################
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return cls.surface_classes("Grating")
+
+    def populate_specific_from_syned(self, optical_element):
+        arguments, notes = self.populate_surface_shape_from_syned(optical_element)
+        get = arguments.get
+        for name in ("ruling", "ruling_coeff_linear", "ruling_coeff_quadratic", "ruling_coeff_cubic", "ruling_coeff_quartic",
+                     "order", "f_ruling"):
+            if name in arguments: setattr(self, name, get(name))
+        if self.surface_shape_type > 0 and get("surface_calculation", 1) == 0:
+            notes.append("curved grating with internal calculation: not available in this widget")
+        return notes
+
     def get_optical_element_instance(self):
         if self.surface_shape_type > 0 and self.surface_shape_parameters == 0:
             raise ValueError("Curved grating with internal calculation not allowed.")

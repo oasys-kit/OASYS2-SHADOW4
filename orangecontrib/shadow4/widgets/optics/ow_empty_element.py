@@ -12,6 +12,11 @@ class OWEmptyElement(OWOpticalElement):
     priority = 1.4
 
     def __init__(self): super().__init__(has_footprint=False)
+    @classmethod
+    def syned_classes(cls): return [S4Empty]
+
+    def populate_specific_from_syned(self, optical_element): return []
+
     def get_optical_element_instance(self): return S4Empty(name=self.getNode().title)
     def get_beamline_element_instance(self): return S4EmptyElement()
 

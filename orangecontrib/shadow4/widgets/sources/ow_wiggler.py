@@ -219,6 +219,37 @@ class OWWiggler(OWSynchrotronSource):
         congruence.checkStrictlyPositiveNumber(self.number_of_periods, "Number of Periods")
         congruence.checkStrictlyPositiveNumber(self.id_period, "Period Length")
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4WigglerLightSource, S4WigglerOptimizedLightSource]
+
+    def populate_specific_from_syned(self, light_source):
+        notes = super().populate_specific_from_syned(light_source)
+        self.optim_method = getattr(light_source, "_optim_method", 0)
+        for name in ("optim_slit_d", "optim_slit_center_x", "optim_slit_center_z", "optim_slit_gap_x",
+                     "optim_slit_gap_z", "optim_max_iterations"):
+            if hasattr(light_source, "_" + name): setattr(self, name, getattr(light_source, "_" + name))
+        return notes
+
+    def populate_magnetic_structure_from_syned(self, magnetic_structure):
+        notes = []
+        w = magnetic_structure
+        if w._magnetic_field_periodic:
+            self.magnetic_field_source = 0
+            self.k_value, self.id_period, self.number_of_periods = w.K_vertical(), w.period_length(), w.number_of_periods()
+        else:
+            self.magnetic_field_source = 1
+            self.file_with_b_vs_y = w._file_with_magnetic_field
+        self.e_min, self.e_max = w._EMIN, w._EMAX
+        self.ng_e, self.ng_j   = w._NG_E, w._NG_J
+        self.psi_interval_number_of_points = w._psi_interval_number_of_points
+        self.flag_interpolation = w._flag_interpolation
+        self.shift_x_flag,     self.shift_x_value     = w._shift_x_flag,     w._shift_x_value
+        self.shift_betax_flag, self.shift_betax_value = w._shift_betax_flag, w._shift_betax_value
+        return notes
+
     def build_light_source(self, electron_beam, flag_emittance):
         if self.e_min == self.e_max: ng_e = 1
         else:                        ng_e = self.ng_e

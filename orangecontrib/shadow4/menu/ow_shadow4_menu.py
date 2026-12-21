@@ -3,6 +3,10 @@ __author__ = 'L. Rebuffi'
 import webbrowser
 from oasys2.canvas.menus.menu import OMenu
 
+# json loading: loader of syned-gui-2 (the module, not the class: OASYS creates every menu class found here)
+from syned_gui.json_loading import load_menu
+from syned_gui.json_loading.json_to_canvas import discover_widget_mappings
+
 from orangecontrib.shadow4.widgets.gui.ow_automatic_element import AutomaticElement
 from orangecontrib.shadow4.widgets.gui.ow_generic_element import GenericElement
 
@@ -16,7 +20,23 @@ try:
 except:
     pass
 
-class Shadow4Menu(OMenu):
+def is_shadow4(obj):
+    return type(obj).__module__.split(".")[0] == "shadow4"
+
+
+def needs_upgrade(obj):
+    """True if some part of the beamline (or object) is plain syned."""
+    from syned.beamline.beamline import Beamline
+    if not isinstance(obj, Beamline): return not is_shadow4(obj)
+    source = obj.get_light_source()
+    if source is not None and not is_shadow4(source) and type(source).__name__ != "EmptyLightSource": return True
+    return any(not is_shadow4(element.get_optical_element()) for element in obj.get_beamline_elements())
+
+
+class Shadow4Menu(load_menu.JsonLoadActions, OMenu):
+    KIND  = "SHADOW4"
+    TITLE = "Load SHADOW4 beamline"
+
     def __init__(self):
         super().__init__(name="Shadow4")
 
@@ -34,6 +54,8 @@ class Shadow4Menu(OMenu):
         self.addSubMenu("Execute all the Preprocessor widgets")
         self.addSeparator()
         self.addSubMenu("Shadow4 Documentation")
+        self.addSeparator()
+        for entry in self.json_menu_entries(self.KIND): self.addSubMenu(entry)  # executeAction_9, executeAction_10
 
     def __set_plot_visibility(self, vt, pg):
         try:
@@ -102,3 +124,21 @@ class Shadow4Menu(OMenu):
         except Exception as exception:
             super(Shadow4Menu, self).showCriticalMessage(message=exception.args[0])
 
+    #########################################################
+    # json loading (loader of syned-gui-2; widgets: config_from_json of this add-on)
+    #########################################################
+    def executeAction_9(self, action): self.load_json_files()
+
+    def executeAction_10(self, action): self.load_json_url()
+
+    def discover_mappings(self):
+        import orangecontrib.shadow4 as shadow4_addon
+        return discover_widget_mappings(shadow4_addon.config_from_json)
+
+    def convert(self, obj):
+        """A plain syned file (e.g. written by another program) is first upgraded to shadow4."""
+        if not needs_upgrade(obj): return obj, []
+        import shadow4  # noqa: loads the shadow4 classes named in the files
+        from shadow4.tools.json_upgrade import upgrade
+        new, report = upgrade(obj)
+        return new, ["upgraded to shadow4: %s" % line for line in report]

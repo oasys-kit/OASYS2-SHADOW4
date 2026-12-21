@@ -32,6 +32,7 @@ from srxraylib.metrology import profiles_simulation
 
 from orangecontrib.shadow4.widgets.gui.ow_optical_element import OWOpticalElement, SUBTAB_INNER_BOX_WIDTH
 from orangecontrib.shadow4.widgets.gui.ow_optical_element_with_surface_shape_render import ShowSurfaceShapeDialog
+from orangecontrib.shadow4.widgets.gui.syned_json import populate_boundary_from_syned
 
 from shadow4.beamline.s4_beamline_element_movements import S4BeamlineElementMovements
 
@@ -736,6 +737,79 @@ class OWOpticalElementWithSurfaceShape(OWOpticalElement):
     # S4 objects
     #########################################################
 
+    #########################################################
+    # json loading (see syned_json.py)
+    #########################################################
+    SURFACE_SHAPES = ("Plane", "Sphere", "Ellipsoid", "Hyperboloid", "Paraboloid", "Toroid", "Conic")  # surface_shape_type
+
+    @classmethod
+    def surface_classes(cls, family, module_family=None):
+        """
+        The shadow4 classes of the surface shapes of this widget, e.g. family "Mirror": S4PlaneMirror...S4ConicMirror,
+        and S4AdditionalNumericalMeshMirror (modified surface).
+        """
+        import importlib
+        module_family = module_family or family.lower() + "s"
+        def find(shape):
+            module = importlib.import_module("shadow4.beamline.optical_elements.%s.s4_%s_%s" %
+                                             (module_family, _snake(shape), _snake(family)))
+            return getattr(module, "S4%s%s" % (shape, family))
+        return [find(shape) for shape in cls.SURFACE_SHAPES + ("AdditionalNumericalMesh",)]
+
+    def populate_surface_shape_from_syned(self, optical_element):
+        """
+        Surface shape, boundary and modified surface of a shadow4 surface (S4PlaneMirror...,
+        S4AdditionalNumericalMesh...). Returns (arguments of the ideal surface, notes).
+        """
+        notes = []
+        arguments = optical_element.get_constructor_arguments() or {}
+        class_name = type(optical_element).__name__
+        if class_name.startswith("S4AdditionalNumericalMesh"):
+            ideal = [value for key, value in arguments.items() if key.startswith("ideal_")][0]
+            mesh  = [value for key, value in arguments.items() if key.startswith("numerical_mesh_")][0]
+            self.modified_surface = 1
+            mesh_file = getattr(mesh, "get_constructor_arguments", lambda: {})().get("surface_data_file", "")
+            if mesh_file: self.ms_defect_file_name = mesh_file
+            else: notes.append("modified surface given as arrays, not as a file: not available in this widget")
+            ideal_arguments, ideal_notes = self.populate_surface_shape_from_syned(ideal)
+            self.modified_surface = 1
+            return ideal_arguments, notes + ideal_notes
+        self.modified_surface = 0
+
+        shape = [s for s in self.SURFACE_SHAPES if class_name.startswith("S4" + s)]
+        if not shape: return arguments, ["surface %s not available in this widget" % class_name]
+        self.surface_shape_type = self.SURFACE_SHAPES.index(shape[0])
+
+        notes += populate_boundary_from_syned(self, arguments.get("boundary_shape", None))
+        get = arguments.get
+        if "surface_calculation" in arguments: self.surface_shape_parameters = get("surface_calculation")
+        if "is_cylinder" in arguments:         self.is_cylinder = int(get("is_cylinder"))
+        if "cylinder_direction" in arguments:  self.cylinder_orientation = int(get("cylinder_direction"))
+        if "convexity" in arguments:           self.surface_curvature = 0 if get("convexity") else 1  # convexity = not(surface_curvature)
+        if "radius" in arguments:              self.spherical_radius = get("radius")
+        if "min_axis" in arguments:            self.ellipse_hyperbola_semi_minor_axis = get("min_axis") / 2
+        if "maj_axis" in arguments:            self.ellipse_hyperbola_semi_major_axis = get("maj_axis") / 2
+        if "pole_to_focus" in arguments:       self.angle_of_majax_and_pole = get("pole_to_focus")
+        if "parabola_parameter" in arguments:  self.paraboloid_parameter = get("parabola_parameter")
+        if "at_infinity" in arguments:         self.focus_location = int(get("at_infinity"))
+        if "min_radius" in arguments:          self.torus_minor_radius = get("min_radius")
+        if "maj_radius" in arguments:          self.torus_major_radius = get("maj_radius")
+        if "f_torus" in arguments:             self.toroidal_mirror_pole_location = get("f_torus")
+        if "conic_coefficients" in arguments:
+            for i, value in enumerate(get("conic_coefficients")): setattr(self, "conic_coefficient_%d" % i, value)
+        if "p_focus" in arguments:  # the widget uses p, q and the incidence angle (coincident), or its own values
+            grazing_coordinates = numpy.radians(90.0 - self.incidence_angle_deg)
+            if numpy.isclose(get("p_focus"), self.source_plane_distance) and numpy.isclose(get("q_focus"), self.image_plane_distance) \
+                    and numpy.isclose(get("grazing_angle"), grazing_coordinates):
+                self.focii_and_continuation_plane = 0
+            else:
+                self.focii_and_continuation_plane = 1
+                self.object_side_focal_distance   = get("p_focus")
+                self.image_side_focal_distance    = get("q_focus")
+                self.incidence_angle_respect_to_normal_type = 1
+                self.incidence_angle_respect_to_normal      = 90.0 - numpy.degrees(get("grazing_angle"))
+        return arguments, notes
+
     def get_focusing_grazing_angle(self):
         if self.focii_and_continuation_plane == 0: # coincident
             if self.angles_respect_to == 0:
@@ -877,3 +951,9 @@ if __name__ == "__main__":
     dialog1.show()
     dialog2.show()
     app.exec()
+
+
+def _snake(name):
+    """CamelCase -> snake_case (AdditionalNumericalMesh -> additional_numerical_mesh)."""
+    import re
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()

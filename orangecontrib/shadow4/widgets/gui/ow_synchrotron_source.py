@@ -11,13 +11,14 @@ from syned.widget.widget_decorator import WidgetDecorator
 from syned.beamline.beamline import Beamline
 
 from orangecontrib.shadow4.widgets.gui.ow_electron_beam import OWElectronBeam
+from orangecontrib.shadow4.widgets.gui.syned_json import Shadow4JsonSynchrotronSource
 from orangecontrib.shadow4.util.shadow4_objects import ShadowData
 from orangecontrib.shadow4.util.shadow4_util import TriggerToolsDecorator, TriggerIn
 
 from shadow4.tools.logger import set_verbose
 from shadow4.beamline.s4_beamline import S4Beamline
 
-class OWSynchrotronSource(OWElectronBeam, WidgetDecorator, TriggerToolsDecorator):
+class OWSynchrotronSource(Shadow4JsonSynchrotronSource, OWElectronBeam, WidgetDecorator, TriggerToolsDecorator):
     class Inputs:
         trigger     = TriggerToolsDecorator.get_trigger_input()
         syned_data  = WidgetDecorator.syned_input_data(multi_input=True)

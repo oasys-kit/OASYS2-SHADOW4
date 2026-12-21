@@ -21,6 +21,7 @@ from syned.beamline.beamline import Beamline
 from shadow4.tools.logger import set_verbose
 
 from orangecontrib.shadow4.widgets.gui.ow_generic_element import GenericElement
+from orangecontrib.shadow4.widgets.gui.syned_json import Shadow4JsonElement
 from orangecontrib.shadow4.util.shadow4_objects import ShadowData
 
 from orangecontrib.shadow4.util.shadow4_util import ShadowCongruence, TriggerToolsDecorator
@@ -29,7 +30,7 @@ from orangecontrib.shadow4.util.shadow4_util import ShadowCongruence, TriggerToo
 NO_FILE_SPECIFIED = "<specify file name>"
 SUBTAB_INNER_BOX_WIDTH = 375
 
-class OWOpticalElement(GenericElement, WidgetDecorator, TriggerToolsDecorator):
+class OWOpticalElement(Shadow4JsonElement, GenericElement, WidgetDecorator, TriggerToolsDecorator):
 
     class Inputs:
         shadow_data = Input("Shadow Data", ShadowData, default=True, auto_summary=False)

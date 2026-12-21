@@ -16,12 +16,13 @@ from orangecontrib.shadow4.widgets.gui.ow_generic_element import GenericElement
 from shadow4.beamline.s4_beamline import S4Beamline
 from shadow4.sources.source_geometrical.source_grid_polar import SourceGridPolar
 from shadow4.sources.source_geometrical.source_grid_cartesian import SourceGridCartesian
+from orangecontrib.shadow4.widgets.gui.syned_json import Shadow4JsonSource
 from shadow4.tools.logger import set_verbose
 
 from orangecontrib.shadow4.util.shadow4_util import TriggerToolsDecorator
 from oasys2.widget.util.widget_objects import TriggerIn
 
-class OWGrid(GenericElement, TriggerToolsDecorator):
+class OWGrid(Shadow4JsonSource, GenericElement, TriggerToolsDecorator):
     name = "Grid Source"
     description = "Shadow Source: Grid Source"
     icon = "icons/grid.png"
@@ -232,6 +233,44 @@ class OWGrid(GenericElement, TriggerToolsDecorator):
         self.points_cartesian_box.setVisible(self.coordinates == 0)
         self.points_polar_box.setVisible(self.coordinates == 1)
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [SourceGridCartesian, SourceGridPolar]
+
+    def get_light_source(self): return self.get_lightsource()
+
+    def _source_name(self, default):
+        try:    return self.getNode().title
+        except: return default
+
+    def populate_specific_from_syned(self, light_source):
+        import scipy.constants as codata
+        notes = []
+        gs = light_source
+        self.coordinates = 0 if isinstance(gs, SourceGridCartesian) else 1
+        width, center = list(gs._real_space_width), list(gs._real_space_center)
+        self.real_space_width_x,  self.real_space_width_z  = width[0], width[2]
+        self.real_space_center_x, self.real_space_center_z = center[0], center[2]
+        if width[1] or center[1]: notes.append("real space along Y not available in this widget")
+        self.direction_space_width_x,  self.direction_space_width_z  = list(gs._direction_space_width)
+        self.direction_space_center_x, self.direction_space_center_z = list(gs._direction_space_center)
+        if self.coordinates == 0:
+            points = list(gs._real_space_points)
+            self.real_space_points_x, self.real_space_points_z = points[0], points[2]
+            if points[1] != 1: notes.append("%d points along Y: 1 in this widget" % points[1])
+            self.direction_space_points_x, self.direction_space_points_z = list(gs._direction_space_points)
+        else:
+            self.real_space_points_r,      self.real_space_points_theta      = list(gs._real_space_points)
+            self.direction_space_points_r, self.direction_space_points_theta = list(gs._direction_space_points)
+        self.units = 0  # photon energy in eV
+        self.single_line_value = codata.h * codata.c / codata.e / gs._wavelength
+        self.polarization_degree    = gs._polarization_degree
+        self.polarization_phase_deg = gs._polarization_phase_deg
+        self.coherent_beam          = gs._coherent_beam
+        return notes
+
     def get_lightsource(self):
         import scipy.constants as codata
         if self.units == 0:
@@ -251,7 +290,7 @@ class OWGrid(GenericElement, TriggerToolsDecorator):
                 polarization_degree=self.polarization_degree,
                 polarization_phase_deg=self.polarization_phase_deg,
                 coherent_beam=self.coherent_beam,
-                name = "Grid Source (Cartesian)")
+                name = self._source_name("Grid Source (Cartesian)"))
         else:
             gs =  SourceGridPolar(
                 real_space_width = [self.real_space_width_x, 0.0, self.real_space_width_z],
@@ -264,7 +303,7 @@ class OWGrid(GenericElement, TriggerToolsDecorator):
                 polarization_degree=self.polarization_degree,
                 polarization_phase_deg=self.polarization_phase_deg,
                 coherent_beam=self.coherent_beam,
-                name = "Grid Source (Polar)")
+                name = self._source_name("Grid Source (Polar)"))
 
         return gs
 

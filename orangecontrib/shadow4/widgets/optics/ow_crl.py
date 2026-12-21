@@ -36,6 +36,19 @@ class OWCRL(OWAbstractLens):
 
         super(OWCRL, self).populate_basic_setting_subtabs(basic_setting_subtabs)
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4CRL]
+
+    def populate_specific_from_syned(self, optical_element):
+        arguments = optical_element.get_constructor_arguments() or {}
+        notes = self.populate_lens_from_syned(arguments)
+        self.n_lens           = arguments.get("n_lens", 1)
+        self.piling_thickness = arguments.get("piling_thickness", 0.0) / 1e-3
+        return notes
+
     def get_optical_element_instance(self):
         try:    name = self.getNode().title
         except: name = "Compound Refractive Lens"

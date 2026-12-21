@@ -29,6 +29,8 @@ XRAYLIB_AVAILABLE = True
 try: import xraylib
 except: XRAYLIB_AVAILABLE = False
 
+from orangecontrib.shadow4.widgets.gui.syned_json import dabax_file_index, set_file_name
+
 class _OWCrystal(OWOpticalElementWithSurfaceShape):
     class Inputs:
         shadow_data             = OWOpticalElementWithSurfaceShape.Inputs.shadow_data
@@ -369,6 +371,44 @@ class _OWCrystal(OWOpticalElementWithSurfaceShape):
     #########################################################
     # S4 objects
     #########################################################
+
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return cls.surface_classes("Crystal")
+
+    def populate_specific_from_syned(self, optical_element):
+        arguments, notes = self.populate_surface_shape_from_syned(optical_element)
+        return notes + self.populate_crystal_from_syned(arguments)
+
+    def populate_crystal_from_syned(self, arguments):
+        """The crystal values (shared with the phase plate crystal). Returns notes."""
+        notes = []
+        get = arguments.get
+        material = get("material", "")
+        if material in self.CRYSTALS: self.user_defined_crystal = self.CRYSTALS.index(material)
+        else: notes.append("crystal %s not in the widget list" % material)
+        self.user_defined_h, self.user_defined_k, self.user_defined_l = get("miller_index_h"), get("miller_index_k"), get("miller_index_l")
+        asymmetry_angle = get("asymmetry_angle", 0.0)
+        self.asymmetric_cut = 1 if (get("f_bragg_a", False) or asymmetry_angle) else 0
+        self.planes_angle   = numpy.degrees(asymmetry_angle)
+        if "is_thick" in arguments: self.is_thick = int(get("is_thick"))
+        self.thickness            = get("thickness", self.thickness)
+        self.crystal_auto_setting = int(get("f_central", 0))
+        self.units_in_use         = int(get("f_phot_cent", 0))
+        if self.units_in_use == 0: self.photon_energy     = get("phot_cent", self.photon_energy)
+        else:                      self.photon_wavelength = get("phot_cent", self.photon_wavelength)
+        set_file_name(self, "file_crystal_parameters", get("file_refl"))
+        if get("f_ext", 0): notes.append("f_ext=%s not available in this widget" % get("f_ext"))
+        self.diffraction_calculation = get("material_constants_library_flag", 0)
+        if "method_efields_management" in arguments: self.method_efields_management = get("method_efields_management")
+        for key, files, setting in (("file_f0", dabax_f0_files(), "DABAX_F0_FILE_INDEX"),
+                                    ("file_f1f2", dabax_f1f2_files(), "DABAX_F1F2_FILE_INDEX")):
+            index = dabax_file_index(get("dabax"), key, files)
+            if index is None: notes.append("dabax %s not in the widget list: default used" % key)
+            else: setattr(self, setting, index)
+        return notes
 
     def get_optical_element_instance(self):
 

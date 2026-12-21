@@ -133,6 +133,20 @@ class OWLens(OWAbstractLens):
     # ----------------------------------------------------
     # from OpticalElement
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4Lens]
+
+    def populate_specific_from_syned(self, optical_element):
+        arguments = optical_element.get_constructor_arguments() or {}
+        notes = self.populate_lens_from_syned(arguments)
+        for name in ("flag_add_mesh_surface_entrance", "flag_add_mesh_surface_exit",
+                     "mesh_surface_entrance_h5file", "mesh_surface_exit_h5file"):
+            if name in arguments: setattr(self, name, arguments[name])
+        return notes
+
     def get_optical_element_instance(self):
         try:    name = self.getNode().title
         except: name = "Refractive Lens"

@@ -29,6 +29,8 @@ XRAYLIB_AVAILABLE = True
 try: import xraylib
 except: XRAYLIB_AVAILABLE = False
 
+from orangecontrib.shadow4.widgets.gui.syned_json import dabax_file_index, set_file_name
+
 class _OWMosaicCrystal(OWOpticalElementWithSurfaceShape):
     class Inputs:
         shadow_data             = OWOpticalElementWithSurfaceShape.Inputs.shadow_data
@@ -375,6 +377,35 @@ class _OWMosaicCrystal(OWOpticalElementWithSurfaceShape):
     #########################################################
     # S4 objects
     #########################################################
+
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return cls.surface_classes("MosaicCrystal", "mosaic_crystals")
+
+    def populate_specific_from_syned(self, optical_element):
+        arguments, notes = self.populate_surface_shape_from_syned(optical_element)
+        get = arguments.get
+        material = get("material", "")
+        if material in self.CRYSTALS: self.user_defined_crystal = self.CRYSTALS.index(material)
+        else: notes.append("crystal %s not in the widget list" % material)
+        self.user_defined_h, self.user_defined_k, self.user_defined_l = get("miller_index_h"), get("miller_index_k"), get("miller_index_l")
+        self.crystal_auto_setting = int(get("f_central", 0))
+        self.units_in_use         = int(get("f_phot_cent", 0))
+        if self.units_in_use == 0: self.photon_energy     = get("phot_cent", self.photon_energy)
+        else:                      self.photon_wavelength = get("phot_cent", self.photon_wavelength)
+        set_file_name(self, "file_crystal_parameters", get("file_refl"))
+        self.diffraction_calculation = get("material_constants_library_flag", 0)
+        for name in ("thickness", "mosaicity_fwhm_deg", "mosaicity_profile_flag", "calculation_method",
+                     "mc_crystallite_thickness_flag", "mc_crystallite_factor", "mc_crystallite_thickness", "mc_max_energies"):
+            if name in arguments: setattr(self, name, get(name))
+        for key, files, setting in (("file_f0", dabax_f0_files(), "DABAX_F0_FILE_INDEX"),
+                                    ("file_f1f2", dabax_f1f2_files(), "DABAX_F1F2_FILE_INDEX")):
+            index = dabax_file_index(get("dabax"), key, files)
+            if index is None: notes.append("dabax %s not in the widget list: default used" % key)
+            else: setattr(self, setting, index)
+        return notes
 
     def get_optical_element_instance(self):
 

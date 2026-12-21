@@ -18,12 +18,13 @@ from orangecontrib.shadow4.widgets.gui.ow_generic_element import GenericElement
 
 from shadow4.beamline.s4_beamline import S4Beamline
 from shadow4.sources.source_geometrical.source_geometrical import SourceGeometrical
+from orangecontrib.shadow4.widgets.gui.syned_json import Shadow4JsonSource
 from shadow4.tools.logger import set_verbose
 
 from orangecontrib.shadow4.util.shadow4_util import TriggerToolsDecorator
 from oasys2.widget.util.widget_objects import TriggerIn
 
-class OWGeometrical(GenericElement, TriggerToolsDecorator):
+class OWGeometrical(Shadow4JsonSource, GenericElement, TriggerToolsDecorator):
     name = "Geometrical Source"
     description = "Shadow Source: Geometrical Source"
     icon = "icons/geometrical.png"
@@ -591,6 +592,62 @@ class OWGeometrical(GenericElement, TriggerToolsDecorator):
         self.delta_e = congruence.checkPositiveNumber(self.delta_e, "Delta Energy")
         self.undulator_length = congruence.checkPositiveNumber(self.undulator_length, "Undulator Length")
 
+
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [SourceGeometrical]
+
+    def get_light_source(self): return self.get_lightsource()
+
+    def populate_specific_from_syned(self, light_source):
+        notes = []
+        gs = light_source
+        # spatial
+        self.spatial_type = ["Point", "Rectangle", "Ellipse", "Gaussian"].index(gs._spatial_type)
+        if   self.spatial_type == 1: self.rect_width, self.rect_height = gs._wxsou, gs._wzsou
+        elif self.spatial_type == 2: self.ell_semiaxis_x, self.ell_semiaxis_z = 0.5 * gs._wxsou, 0.5 * gs._wzsou
+        elif self.spatial_type == 3: self.gauss_sigma_x, self.gauss_sigma_z = gs._sigmax, gs._sigmaz
+        # depth
+        self.depth = ["Off", "Uniform", "Gaussian"].index(gs._depth_distribution)
+        if   self.depth == 1: self.source_depth_y = gs._wysou
+        elif self.depth == 2: self.sigma_y = gs._wysou
+        # angular (collimated is flat with zero limits)
+        self.angular_distribution = ["Flat", "Uniform", "Gaussian", "Cone"].index(gs._angular_distribution)
+        if self.angular_distribution in (0, 1):
+            self.horizontal_div_x_minus, self.horizontal_div_x_plus = -gs._hdiv1, gs._hdiv2
+            self.vertical_div_z_minus,   self.vertical_div_z_plus   = -gs._vdiv1, gs._vdiv2
+        elif self.angular_distribution == 2:
+            self.horizontal_sigma_x, self.vertical_sigma_z = gs._sigdix, gs._sigdiz
+        else:
+            self.cone_external_half_aperture, self.cone_internal_half_aperture = gs._cone_max, gs._cone_min
+        # photon energy
+        distributions = ["Single line", "Several lines", "Uniform", "Relative intensities", "Gaussian", "User defined"]
+        self.photon_energy_distribution = distributions.index(gs._energy_distribution)
+        self.units = int(gs._f_phot)
+        ph = [] if gs._ph is None else list(numpy.atleast_1d(gs._ph))
+        if self.photon_energy_distribution == 0:
+            self.single_line_value = ph[0]
+        elif self.photon_energy_distribution in (1, 3):
+            if len(ph) > 10: notes.append("%d lines: only 10 available in this widget" % len(ph))
+            ph = ph[:10]
+            self.number_of_lines = len(ph) - 1
+            weights = list(numpy.atleast_1d(gs._rl)) if self.photon_energy_distribution == 3 else [0.0] * len(ph)
+            for i in range(10):
+                setattr(self, "line_value_%d" % (i + 1), ph[i] if i < len(ph) else 0.0)
+                setattr(self, "line_int_%d" % (i + 1), weights[i] if i < len(weights) else 0.0)
+        elif self.photon_energy_distribution == 2:
+            self.uniform_minimum, self.uniform_maximum = ph[0], ph[1]
+        elif self.photon_energy_distribution == 4:
+            self.gaussian_central_value, self.gaussian_sigma = ph[0], ph[1]
+        else:
+            notes.append("user defined spectrum given as arrays: the widget reads it from a file (%s)" % self.user_defined_file)
+        # polarization
+        self.polarization_degree = gs._pol_deg
+        self.phase_diff          = numpy.degrees(gs._pol_angle)
+        self.coherent_beam       = int(gs._f_foher)
+        return notes
 
     def get_lightsource(self):
 

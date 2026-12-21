@@ -33,6 +33,8 @@ XRAYLIB_AVAILABLE = True
 try: import xraylib
 except: XRAYLIB_AVAILABLE = False
 
+from orangecontrib.shadow4.widgets.gui.syned_json import dabax_file_index, set_file_name
+
 class _OWMultilayer(OWOpticalElementWithSurfaceShape):
     class Inputs:
         shadow_data              = OWOpticalElementWithSurfaceShape.Inputs.shadow_data
@@ -218,6 +220,49 @@ class _OWMultilayer(OWOpticalElementWithSurfaceShape):
     #########################################################
     # S4 objects
     #########################################################
+
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return cls.surface_classes("Multilayer")
+
+    def populate_specific_from_syned(self, optical_element):
+        arguments, notes = self.populate_surface_shape_from_syned(optical_element)
+        get = arguments.get
+        self.reflectivity_source = get("f_refl", 0)
+        set_file_name(self, "file_refl", get("file_refl"))
+        for name in ("structure", "period", "Gamma", "roughness_O", "roughness_E", "roughness_S"):
+            if name in arguments: setattr(self, name, get(name))
+        for name in ("density_O", "density_E", "density_S"):  # None: calculated by shadow4 (elements only)
+            density = get(name)
+            if density is None: density = self._default_density(name)
+            if density is None: notes.append("%s not given and not calculable (compound): widget value kept" % name)
+            else: setattr(self, name, density)
+        index = dabax_file_index(get("dabax"), "file_f1f2", dabax_f1f2_files())
+        if index is None: notes.append("dabax f1f2 file not in the widget list: default used")
+        else: self.DABAX_F1F2_FILE_INDEX = index
+        return notes
+
+    def _default_density(self, name):
+        """The density shadow4 uses for a layer given without density (element of structure "[Odd,Even]xN+Substrate")."""
+        import re
+        match = re.match(r"\s*\[\s*([^,\]]+?)\s*,\s*([^\]]+?)\s*\]\s*x\s*\d+\s*\+\s*(\S+)", str(self.structure))
+        if match is None: return None
+        material = dict(density_O=match.group(1), density_E=match.group(2), density_S=match.group(3))[name]
+        try:
+            from dabax.dabax_xraylib import DabaxXraylib
+            dabax = DabaxXraylib()
+            return dabax.ElementDensity(dabax.SymbolToAtomicNumber(material))
+        except Exception:
+            return None
+
+    def json_equivalent(self, path, in_file, in_widget):
+        key = path.split(".")[-1]
+        if key in ("density_O", "density_E", "density_S") and in_file is None:  # calculated by shadow4
+            default = self._default_density(key)
+            return default is not None and numpy.isclose(in_widget, default)
+        return super().json_equivalent(path, in_file, in_widget)
 
     def get_optical_element_instance(self):
 

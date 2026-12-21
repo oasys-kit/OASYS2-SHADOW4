@@ -101,6 +101,23 @@ class OWPhasePlateCrystal(_OWCrystal):
     # S4 objects
     #########################################################
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4PlanePhasePlateCrystal]
+
+    def populate_specific_from_syned(self, optical_element):
+        arguments, notes = self.populate_surface_shape_from_syned(optical_element)
+        notes += self.populate_crystal_from_syned(arguments)
+        get = arguments.get
+        self.crystal_detuning          = get("f_detune", 0)
+        self.detune_angle_urad         = 1e6 * get("detune_angle", 0.0)
+        self.detune_half_darwin_widths = get("detune_half_darwin_widths", 0.0)
+        if self.crystal_detuning and not self.crystal_auto_setting:
+            notes.append("detuning without automatic setting (f_central=0): not available in this widget")
+        return notes
+
     def get_optical_element_instance(self):
         if self.surface_shape_type != 0:
             raise ValueError("Phase plate crystal: only plane surface is implemented.")

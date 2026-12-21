@@ -23,6 +23,7 @@ from shadow4.beamline.optical_elements.mirrors.s4_numerical_mesh_mirror import S
 from shadow4.beamline.optical_elements.mirrors.s4_additional_numerical_mesh_mirror import S4AdditionalNumericalMeshMirror
 from shadow4.beamline.optical_elements.mirrors.s4_additional_numerical_mesh_mirror import S4AdditionalNumericalMeshMirrorElement
 
+from orangecontrib.shadow4.widgets.gui.syned_json import dabax_file_index, set_file_name
 from orangecontrib.shadow4.widgets.gui.ow_optical_element_with_surface_shape import OWOpticalElementWithSurfaceShape, SUBTAB_INNER_BOX_WIDTH
 from orangecontrib.shadow4.util.shadow4_objects import ShadowData, PreReflPreProcessorData, VlsPgmPreProcessorData
 
@@ -231,6 +232,29 @@ class _OWMirror(OWOpticalElementWithSurfaceShape):
     #########################################################
     # S4 objects
     #########################################################
+
+    #########################################################
+    # json loading
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return cls.surface_classes("Mirror")
+
+    def populate_specific_from_syned(self, optical_element):
+        arguments, notes = self.populate_surface_shape_from_syned(optical_element)
+        get = arguments.get
+        self.reflectivity_flag   = get("f_reflec", 0)
+        self.reflectivity_source = get("f_refl", 0)
+        set_file_name(self, "file_refl", get("file_refl"))
+        refraction_index = complex(get("refraction_index", 1.0))
+        self.refraction_index_delta = 1.0 - refraction_index.real
+        self.refraction_index_beta  = refraction_index.imag
+        self.coating_material  = get("coating_material", "")
+        self.coating_density   = get("coating_density", 0.0)
+        self.coating_roughness = get("coating_roughness", 0.0)
+        index = dabax_file_index(get("dabax"), "file_f1f2", dabax_f1f2_files())
+        if index is None: notes.append("dabax f1f2 file not in the widget list: default used")
+        else: self.DABAX_F1F2_FILE_INDEX = index
+        return notes
 
     def get_optical_element_instance(self):
 

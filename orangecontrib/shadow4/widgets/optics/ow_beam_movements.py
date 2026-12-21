@@ -17,12 +17,13 @@ from orangecontrib.shadow4.util.shadow4_util import TriggerToolsDecorator
 from syned.widget.widget_decorator import WidgetDecorator
 
 from shadow4.beamline.optical_elements.ideal_elements.s4_beam_movement import S4BeamMovement, S4BeamMovementElement
+from orangecontrib.shadow4.widgets.gui.syned_json import Shadow4JsonElement
 from shadow4.tools.logger import set_verbose
 
 from orangecontrib.shadow4.util.shadow4_objects import ShadowData
 from orangecontrib.shadow4.util.shadow4_util import ShadowCongruence
 
-class OWBeamMovement(GenericElement, WidgetDecorator, TriggerToolsDecorator):
+class OWBeamMovement(Shadow4JsonElement, GenericElement, WidgetDecorator, TriggerToolsDecorator):
     name = "Beam movements"
     description = "Shadow Beam Movement"
     icon = "icons/beam_movement.png"
@@ -147,6 +148,34 @@ class OWBeamMovement(GenericElement, WidgetDecorator, TriggerToolsDecorator):
             self.rotation_box.setVisible(False)
 
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4BeamMovement]
+
+    def populate_from_syned(self, beamline_element):
+        """No coordinates nor movements in this widget: only the beam movement."""
+        return list(self.populate_specific_from_syned(beamline_element.get_optical_element()) or [])
+
+    def populate_specific_from_syned(self, optical_element):
+        get = (optical_element.get_constructor_arguments() or {}).get
+        self.apply_flag = get("apply_flag", 0)
+        self.translation_x, self.translation_y, self.translation_z = get("translation_x"), get("translation_y"), get("translation_z")
+        self.angle_um = 0  # rad
+        self.rotation_x, self.rotation_y, self.rotation_z = get("rotation_x"), get("rotation_y"), get("rotation_z")
+        return []
+
+    def json_equivalent(self, path, in_file, in_widget):
+        if path.startswith("coordinates"): return True  # a beam movement does not use coordinates (none in this widget)
+        return super().json_equivalent(path, in_file, in_widget)
+
+    def get_beamline_element(self):
+        """The beamline element as built by run_shadow4() (without input beam)."""
+        element = S4BeamMovementElement()
+        element.set_optical_element(self.get_oe_instance())
+        return element
+
     def get_oe_instance(self):
         if self.angle_um == 1:  # deg
             rotation_x = numpy.radians(self.rotation_x)
@@ -166,7 +195,11 @@ class OWBeamMovement(GenericElement, WidgetDecorator, TriggerToolsDecorator):
             rotation_y = factor * self.rotation_y
             rotation_z = factor * self.rotation_z
         
+        try:    name = self.getNode().title
+        except: name = "Beam Movement"
+
         return S4BeamMovement(
+            name=name,
             apply_flag = self.apply_flag,
             translation_x = self.translation_x,
             translation_y = self.translation_y,

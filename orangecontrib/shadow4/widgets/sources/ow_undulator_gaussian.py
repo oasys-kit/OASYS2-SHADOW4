@@ -217,6 +217,23 @@ class OWUndulatorGaussian(OWSynchrotronSource):
         self.undulator_length = congruence.checkPositiveNumber(self.undulator_length, "Undulator Length")
 
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4UndulatorGaussianLightSource]
+
+    def populate_magnetic_structure_from_syned(self, magnetic_structure):
+        u = magnetic_structure
+        self.period_length    = u.period_length()
+        self.undulator_length = u.number_of_periods() * u.period_length()
+        self.energy, self.delta_e = u._photon_energy, u._delta_e
+        self.harmonic_number = u._harmonic_number
+        self.flag_autoset_flux_central_cone = u._flag_autoset_flux_central_cone
+        self.flux_central_cone = repr(float(u._flux_central_cone))
+        self.plot_npoints = u._NG_E
+        return []
+
     def build_light_source(self, electron_beam, flag_emittance):
         sourceundulator = S4UndulatorGaussian(
             period_length=self.period_length,  # syned Undulator parameter

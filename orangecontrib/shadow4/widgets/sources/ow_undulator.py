@@ -224,6 +224,30 @@ class OWUndulator(OWSynchrotronSource):
         congruence.checkStrictlyPositiveNumber(self.number_of_periods, "Number of Periods")
         congruence.checkStrictlyPositiveNumber(self.period_length, "Period Length")
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4UndulatorLightSource]
+
+    def populate_magnetic_structure_from_syned(self, magnetic_structure):
+        notes = []
+        u = magnetic_structure
+        self.K_vertical, self.period_length, self.number_of_periods = u.K_vertical(), u.period_length(), u.number_of_periods()
+        if u.K_horizontal(): notes.append("K_horizontal=%g not available in this widget" % u.K_horizontal())
+        self.set_at_resonance = 0
+        self.is_monochromatic = 1 if u._emin == u._emax else 0
+        self.photon_energy, self.emin, self.emax = u._emin, u._emin, u._emax
+        for name in ("ng_e", "maxangle", "ng_t", "ng_p", "ng_j", "flag_size", "distance", "srw_range", "srw_resolution",
+                     "srw_semianalytical", "magnification", "flag_backprop_recalculate_source", "flag_backprop_weight",
+                     "weight_ratio"):
+            setattr(self, name, getattr(u, "_" + name))
+        codes = ["internal", "pysru", "srw"]
+        code = str(u.code_undul_phot).lower()
+        if code in codes: self.code_undul_phot = codes.index(code)
+        else: notes.append("calculation code %s not available in this widget" % u.code_undul_phot)
+        return notes
+
     def build_light_source(self, electron_beam, flag_emittance):
         # S4undulator
         code_undul_phot = ["internal", "pysru", "srw"][self.code_undul_phot]

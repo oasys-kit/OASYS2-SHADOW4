@@ -68,6 +68,20 @@ class OWIdealFZP(OWOpticalElement):
                 angle_radial_out=numpy.pi,
                 )
 
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4IdealFZP]
+
+    def populate_specific_from_syned(self, optical_element):
+        get = (optical_element.get_constructor_arguments() or {}).get
+        self.focusing_direction   = get("focusing_direction")
+        self.focal                = get("focal")
+        self.nominal_wavelength_A = get("nominal_wavelength") * 1e10
+        self.diameter_microns     = get("diameter") * 1e6
+        return []
+
     def get_optical_element_instance(self):
         try:    name = self.getNode().title
         except: name = "Ideal FZP"

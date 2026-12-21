@@ -44,6 +44,8 @@ except Exception:
     XRAYLIB_AVAILABLE = False
 
 
+from orangecontrib.shadow4.widgets.gui.syned_json import dabax_file_index, set_file_name
+
 class OWPhaseDeflector(OWOpticalElement):
     name = "Phase Deflector"
     description = "Shadow4 phase deflector element"
@@ -457,6 +459,43 @@ class OWPhaseDeflector(OWOpticalElement):
             angle_azimuthal=0.0,
             angle_radial_out=numpy.pi,
         )
+
+    #########################################################
+    # json loading (see gui/syned_json.py)
+    #########################################################
+    @classmethod
+    def syned_classes(cls): return [S4NumericalMeshPhaseDeflector]
+
+    def populate_specific_from_syned(self, optical_element):
+        notes = []
+        arguments = optical_element.get_constructor_arguments() or {}
+        get = arguments.get
+        boundary_shape = get("boundary_shape")
+        if boundary_shape is None or type(boundary_shape).__name__ == "BoundaryShape":
+            self.aperturing = 0
+        elif isinstance(boundary_shape, (Rectangle, Ellipse)):
+            self.aperturing, self.aperture_shape = 1, (0 if isinstance(boundary_shape, Rectangle) else 1)
+            x_left, x_right, y_bottom, y_top = boundary_shape.get_boundaries()
+            self.slit_width_xaxis,  self.slit_center_xaxis = x_right - x_left, 0.5 * (x_right + x_left)
+            self.slit_height_zaxis, self.slit_center_zaxis = y_top - y_bottom, 0.5 * (y_top + y_bottom)
+        else:
+            self.aperturing = 0
+            notes.append("aperture %s not available in this widget: no aperture" % type(boundary_shape).__name__)
+        surface_data_file = get("surface_data_file", "")
+        if isinstance(surface_data_file, str) and surface_data_file: self.surface_data_file = surface_data_file
+        else: notes.append("thickness map given as arrays, not as a file: not available in this widget")
+        set_file_name(self, "prerefl_file", get("prerefl_file"))
+        for name in ("material", "density", "ri_calculation_mode", "refraction_index",
+                     "attenuation_coefficient", "thickness_scaling", "coordinate_scaling"):
+            if name in arguments: setattr(self, name, get(name))
+        self.apply_to_lost              = 1 if get("apply_to_lost", True) else 0
+        self.subtract_minimum_thickness = 1 if get("subtract_minimum_thickness", False) else 0
+        for key, files, setting in (("file_f1f2", dabax_f1f2_files(), "DABAX_F1F2_FILE_INDEX"),
+                                    ("file_CrossSec", dabax_crosssec_files(), "DABAX_CROSSSEC_FILE_INDEX")):
+            index = dabax_file_index(get("dabax"), key, files)
+            if index is None: notes.append("dabax %s not in the widget list: default used" % key)
+            else: setattr(self, setting, index)
+        return notes
 
     def get_optical_element_instance(self):
         self.check_data()

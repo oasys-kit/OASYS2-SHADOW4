@@ -29,6 +29,8 @@ XRAYLIB_AVAILABLE = True
 try: import xraylib
 except: XRAYLIB_AVAILABLE = False
 
+from orangecontrib.shadow4.widgets.gui.syned_json import dabax_file_index, set_file_name
+
 class _OWScreenSlits(OWOpticalElement):
 
     class Inputs:
@@ -211,6 +213,40 @@ class _OWScreenSlits(OWOpticalElement):
                 angle_azimuthal=0.0,
                 angle_radial_out=numpy.pi,
                 )
+
+    #########################################################
+    # json loading
+    #########################################################
+    @classmethod
+    def syned_classes(cls):
+        from shadow4.beamline.optical_elements.absorbers.s4_screen import S4Screen
+        return [S4Screen]
+
+    def populate_specific_from_syned(self, optical_element):
+        notes = []
+        get = (optical_element.get_constructor_arguments() or {}).get
+        boundary_shape = get("boundary_shape")
+        if boundary_shape is None or type(boundary_shape).__name__ == "BoundaryShape":
+            self.aperturing = 0
+        elif isinstance(boundary_shape, (Rectangle, Ellipse)):
+            self.aperturing = 1
+            self.aperture_shape = 0 if isinstance(boundary_shape, Rectangle) else 1
+            x_left, x_right, y_bottom, y_top = boundary_shape.get_boundaries()
+            self.slit_width_xaxis,  self.slit_center_xaxis = x_right - x_left, 0.5 * (x_right + x_left)
+            self.slit_height_zaxis, self.slit_center_zaxis = y_top - y_bottom, 0.5 * (y_top + y_bottom)
+        else:
+            self.aperturing = 0
+            notes.append("aperture %s not available in this widget: no aperture" % type(boundary_shape).__name__)
+        self.open_slit_solid_stop = 1 if get("i_stop", False) else 0
+        self.absorption           = get("i_abs", 0)
+        self.thickness            = get("thick", 0.0)
+        set_file_name(self, "opt_const_file_name", get("file_abs"))
+        self.material             = get("material", "")
+        self.density              = get("density", 1.0)
+        index = dabax_file_index(get("dabax"), "file_CrossSec", dabax_crosssec_files())
+        if index is None: notes.append("dabax cross section file not in the widget list: default used")
+        else: self.DABAX_CROSSSEC_FILE_INDEX = index
+        return notes
 
     def get_optical_element_instance(self):
         boundary_shape = None
